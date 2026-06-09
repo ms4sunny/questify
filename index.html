@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Questify: Habit RPG Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Orbitron & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <!-- FontAwesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            orbitron: ['Orbitron', 'sans-serif'],
+            retro: ['"Press Start 2P"', 'monospace'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            game: {
+              dark: '#030712',      // Slate 950
+              card: 'rgba(15, 23, 42, 0.75)', // Glassmorphic Slate 900
+              purple: '#a855f7',    // Neon Purple
+              emerald: '#10b981',   // Electric Emerald
+              amber: '#f59e0b',     // Gold / Amber
+              rose: '#f43f5e',      // Rose / Crimson
+              blue: '#06b6d4',      // Cyan / Blue
+            }
+          },
+          boxShadow: {
+            'hud': '0 0 20px rgba(168, 85, 247, 0.15)',
+            'glow-purple': '0 0 15px rgba(168, 85, 247, 0.45)',
+            'glow-emerald': '0 0 15px rgba(16, 185, 129, 0.45)',
+            'glow-amber': '0 0 15px rgba(245, 158, 11, 0.45)',
+            'glow-cyan': '0 0 15px rgba(6, 182, 212, 0.45)',
+            'glow-rose': '0 0 15px rgba(244, 63, 94, 0.45)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Global scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #030712;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    body {
+      background-color: #030712;
+      background-image: 
+        linear-gradient(rgba(168, 85, 247, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(168, 85, 247, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      background-position: center;
+    }
+
+    /* Cyber Scanline CRT Overlay */
+    .scanlines {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%, 
+        rgba(0, 0, 0, 0.12) 50%
+      );
+      background-size: 100% 4px;
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0.4;
+    }
+
+    /* Dynamic XP Bar transition */
+    .xp-bar-fill {
+      transition: width 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    /* Custom Floating Notifiers */
+    @keyframes floatUpFade {
+      0% {
+        transform: translateY(0) scale(0.8);
+        opacity: 0;
+      }
+      15% {
+        transform: translateY(-20px) scale(1.1);
+        opacity: 1;
+      }
+      85% {
+        transform: translateY(-60px) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-80px) scale(0.9);
+        opacity: 0;
+      }
+    }
+    .animate-float-up-fade {
+      animation: floatUpFade 1.2s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+    }
+
+    /* Pulsing glowing borders */
+    .border-glow-purple {
+      border: 1px solid rgba(168, 85, 247, 0.3);
+      box-shadow: 0 0 10px rgba(168, 85, 247, 0.1);
+    }
+    .border-glow-purple:hover {
+      border-color: rgba(168, 85, 247, 0.6);
+      box-shadow: 0 0 15px rgba(168, 85, 247, 0.25);
+    }
+
+    /* Clip paths for retro HUD corners */
+    .hud-clip {
+      clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 15px, 100% 100%, 15px 100%, 0 calc(100% - 15px));
+    }
+    
+    .hud-header-clip {
+      clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 20px 100%);
+    }
+
+    /* Level up flash effect */
+    @keyframes bgFlash {
+      0%, 100% { background-color: rgba(168, 85, 247, 0); }
+      50% { background-color: rgba(168, 85, 247, 0.15); }
+    }
+    .level-up-flash {
+      animation: bgFlash 0.8s ease-in-out 3;
+    }
+  </style>
+</head>
+<body class="h-full text-slate-100 flex flex-col font-sans antialiased overflow-x-hidden pb-12 selection:bg-purple-600 selection:text-white">
+  
+  <!-- CRT scanlines overlay -->
+  <div class="scanlines"></div>
+
+  <!-- Particle canvas for level ups -->
+  <canvas id="particle-canvas" class="fixed inset-0 pointer-events-none z-40 w-full h-full"></canvas>
+
+  <!-- Level Up Fullscreen Overlay Modal -->
+  <div id="level-up-modal" class="fixed inset-0 bg-black/90 backdrop-blur-lg flex items-center justify-center flex-col z-50 transition-all duration-500 scale-90 opacity-0 pointer-events-none">
+    <div class="text-center p-8 max-w-md bg-slate-900 border-2 border-purple-500 rounded-xl shadow-glow-purple relative overflow-hidden">
+      <!-- Grid highlight backdrops -->
+      <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-purple-900/20 via-transparent to-transparent -z-10 animate-pulse"></div>
+      
+      <!-- Big icon badge -->
+      <div class="w-24 h-24 mx-auto mb-6 bg-purple-500/20 border-2 border-purple-400 rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(168,85,247,0.5)] animate-bounce">
+        <i class="fas fa-crown text-purple-400 text-4xl"></i>
+      </div>
+      
+      <h2 class="font-orbitron font-extrabold text-4xl text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-pink-400 to-amber-300 tracking-wider mb-2 animate-pulse">
+        LEVEL UP!
+      </h2>
+      <p class="font-retro text-xs text-amber-400 mb-6 tracking-widest">VICTORY ACHIEVED</p>
+      
+      <p class="text-slate-300 text-lg mb-6">
+        You have ascended to <span id="modal-level-num" class="text-purple-400 font-bold text-2xl font-orbitron">Level 2</span>!
+      </p>
+      
+      <div class="bg-slate-950 p-4 border border-slate-800 rounded-lg mb-8">
+        <p class="text-emerald-400 font-semibold mb-1 text-sm"><i class="fas fa-sparkles mr-2"></i>Rewards Received:</p>
+        <ul class="text-slate-400 text-sm space-y-1">
+          <li>✨ <span class="text-slate-200 font-bold">+3 Stat Points</span> awarded!</li>
+          <li>🪙 <span class="text-slate-200 font-bold">+50 Gold Bonus</span> added!</li>
+          <li>❤️ Max Health and attributes increased!</li>
+        </ul>
+      </div>
+
+      <button id="modal-close-btn" class="w-full py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-orbitron font-bold rounded-lg border border-purple-400 shadow-glow-purple active:scale-95 transition-all">
+        CLAIM REWARDS
+      </button>
+    </div>
+  </div>
+
+  <!-- Header Section -->
+  <header class="w-full border-b border-slate-800 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 py-3 flex flex-wrap flex-col sm:flex-row items-center justify-between gap-4">
+      
+      <!-- Logo Title -->
+      <div class="flex items-center gap-3">
+        <div class="relative flex items-center justify-center w-10 h-10 rounded-lg bg-gradient-to-br from-purple-600 to-indigo-700 border border-purple-400 shadow-glow-purple">
+          <i class="fas fa-gamepad text-white text-xl animate-pulse"></i>
+        </div>
+        <div>
+          <h1 class="font-orbitron font-extrabold text-2xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-violet-300 to-cyan-400">
+            QUESTIFY
+          </h1>
+          <span class="font-retro text-[9px] text-purple-400/80 tracking-[0.2em] block -mt-1">HABIT RPG TRACKER</span>
+        </div>
+      </div>
+
+      <!-- Live Dashboard Counter widgets -->
+      <div class="flex flex-wrap items-center gap-4 text-xs font-orbitron bg-slate-900/60 p-1 rounded-lg border border-slate-800">
+        <div class="px-3 py-1.5 border-r border-slate-800 flex items-center gap-2">
+          <span class="text-slate-500 uppercase">Active:</span>
+          <span id="hud-active-count" class="text-purple-400 font-bold">0</span>
+        </div>
+        <div class="px-3 py-1.5 border-r border-slate-800 flex items-center gap-2">
+          <span class="text-slate-500 uppercase">Cleared:</span>
+          <span id="hud-total-completions" class="text-emerald-400 font-bold">0</span>
+        </div>
+        <div class="px-3 py-1.5 flex items-center gap-2">
+          <span class="text-slate-500 uppercase">Guild Status:</span>
+          <span id="hud-guild-rank" class="text-amber-400 font-bold">Apprentice</span>
+        </div>
+      </div>
+
+      <!-- Settings & Controls -->
+      <div class="flex items-center gap-2.5">
+        <!-- SFX Button -->
+        <button id="sfx-toggle" class="p-2.5 rounded-lg border border-slate-800 bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-purple-400 transition-all active:scale-95" title="Toggle Sound Effects">
+          <i class="fas fa-volume-up w-5"></i>
+        </button>
+        <!-- BGM Synth Button -->
+        <button id="bgm-toggle" class="p-2.5 rounded-lg border border-slate-800 bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-emerald-400 transition-all active:scale-95 flex items-center gap-2" title="Play Retro Synth Music">
+          <i class="fas fa-music"></i>
+          <span class="text-xs font-orbitron hidden sm:inline text-slate-400">BGM: OFF</span>
+        </button>
+        <!-- Reset Button -->
+        <button id="reset-state-btn" class="p-2.5 rounded-lg border border-slate-800 bg-slate-900/80 hover:bg-rose-950/40 hover:border-rose-900 hover:text-rose-400 transition-all active:scale-95" title="Reset All Data">
+          <i class="fas fa-trash-can"></i>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Main Workspace Grid -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 flex-grow">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- LEFT COLUMN: CHARACTER SHEETS & SHOP (Col-span 4) -->
+      <section class="lg:col-span-4 space-y-6">
+        
+        <!-- HERO PROFILE CARD -->
+        <div class="bg-game-card backdrop-blur-md border border-slate-800 rounded-xl p-5 shadow-hud relative overflow-hidden">
+          <!-- Hexagonal background design -->
+          <div class="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-purple-500/5 to-transparent rounded-bl-full pointer-events-none"></div>
+          
+          <h2 class="font-orbitron font-bold text-slate-400 text-sm tracking-widest border-b border-slate-800/80 pb-3 mb-4 flex items-center justify-between">
+            <span>CHARACTER STATUS</span>
+            <span id="char-rank" class="text-xs text-purple-400 border border-purple-500/30 px-2 py-0.5 rounded bg-purple-500/5 uppercase font-medium">Novice</span>
+          </h2>
+
+          <!-- Profile Widget Top Info -->
+          <div class="flex items-center gap-4 mb-5">
+            <!-- Avatar Display -->
+            <div class="relative">
+              <div id="avatar-container" class="w-18 h-18 rounded-xl bg-slate-950 border-2 border-purple-500/80 shadow-glow-purple flex items-center justify-center p-2 relative overflow-hidden transition-all duration-300">
+                <!-- Inner dynamic avatar SVG -->
+                <svg id="hero-avatar" class="w-full h-full text-purple-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <!-- Default Warrior Helmet -->
+                  <path d="M4 10v4" />
+                  <path d="M20 10v4" />
+                  <path d="M12 2v20" />
+                  <path d="M12 2a10 10 0 0 1 10 10c0 4-4 6-10 8c-6-2-10-4-10-8A10 10 0 0 1 12 2Z" />
+                  <path d="M8 11h8" />
+                  <path d="M9 15h6" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Profile Level Info -->
+            <div class="flex-grow">
+              <div class="flex items-baseline justify-between">
+                <span id="char-name" class="font-orbitron font-black text-xl tracking-wide text-slate-100">HERO</span>
+                <span class="text-xs text-slate-500 uppercase font-orbitron font-semibold">CLASS: <span id="char-class" class="text-purple-400">WARRIOR</span></span>
+              </div>
+              
+              <!-- Character Level -->
+              <div class="mt-1 font-orbitron font-extrabold text-2xl text-purple-400 flex items-center gap-2">
+                <span>LVL <span id="char-level">1</span></span>
+                <span class="text-xs font-semibold px-2 py-0.5 bg-purple-500/15 rounded text-purple-300 border border-purple-500/30">APPrentice</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Class Selection -->
+          <div class="grid grid-cols-4 gap-1.5 mb-6 text-center text-[10px] font-orbitron font-bold">
+            <button onclick="changeClass('Warrior')" class="class-btn p-1.5 rounded border border-purple-500/40 bg-purple-500/10 text-purple-300 hover:border-purple-400 transition-all hover:bg-purple-500/15" id="btn-warrior">
+              <i class="fas fa-shield-halved block text-sm mb-1"></i>WAR
+            </button>
+            <button onclick="changeClass('Mage')" class="class-btn p-1.5 rounded border border-slate-800 bg-slate-900 text-slate-400 hover:border-cyan-400/50 hover:text-cyan-300 transition-all" id="btn-mage">
+              <i class="fas fa-wand-magic-sparkles block text-sm mb-1"></i>MAGE
+            </button>
+            <button onclick="changeClass('Rogue')" class="class-btn p-1.5 rounded border border-slate-800 bg-slate-900 text-slate-400 hover:border-rose-400/50 hover:text-rose-300 transition-all" id="btn-rogue">
+              <i class="fas fa-mask block text-sm mb-1"></i>ROGUE
+            </button>
+            <button onclick="changeClass('Cleric')" class="class-btn p-1.5 rounded border border-slate-800 bg-slate-900 text-slate-400 hover:border-amber-400/50 hover:text-amber-300 transition-all" id="btn-cleric">
+              <i class="fas fa-hands-praying block text-sm mb-1"></i>CLER
+            </button>
+          </div>
+
+          <!-- XP PROGRESS HUD BAR -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-end text-xs font-orbitron">
+              <span class="text-slate-400 font-semibold tracking-wider"><i class="fas fa-star-of-life mr-1 text-purple-500 text-[10px]"></i>EXP INDICATOR</span>
+              <span id="xp-text" class="text-slate-300 font-bold font-retro text-[10px] tracking-tight">0 / 100 XP</span>
+            </div>
+            
+            <div class="w-full bg-slate-950 border border-slate-800 h-4 rounded-full p-[2px] relative overflow-hidden shadow-[inset_0_1px_3px_rgba(0,0,0,0.8)]">
+              <!-- Animated Glowing progress fill -->
+              <div id="xp-fill" class="xp-bar-fill h-full bg-gradient-to-r from-purple-600 via-indigo-500 to-emerald-400 rounded-full w-0 shadow-glow-emerald relative">
+                <!-- Inner glow overlay pulse -->
+                <div class="absolute inset-0 bg-white/20 animate-pulse"></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- CHARACTER ATTRIBUTES SHEETS -->
+        <div class="bg-game-card backdrop-blur-md border border-slate-800 rounded-xl p-5 shadow-hud relative overflow-hidden">
+          <h2 class="font-orbitron font-bold text-slate-400 text-sm tracking-widest border-b border-slate-800/80 pb-3 mb-4 flex items-center justify-between">
+            <span>CHARACTER ATTRIBUTES</span>
+            <span id="free-points-badge" class="text-xs bg-amber-500/10 border border-amber-500/40 text-amber-400 px-2 py-0.5 rounded animate-pulse hidden">
+              +<span id="free-points-count">0</span> POINTS AVAILABLE
+            </span>
+          </h2>
+
+          <div class="space-y-4">
+            <!-- STRENGTH -->
+            <div class="flex items-center gap-3 bg-slate-950/40 border border-slate-900/60 p-2.5 rounded-lg hover:border-slate-800/80 transition-all">
+              <div class="w-9 h-9 rounded bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-glow-emerald/10">
+                <i class="fas fa-dumbbell text-sm"></i>
+              </div>
+              <div class="flex-grow">
+                <div class="flex justify-between items-baseline text-xs font-orbitron">
+                  <span class="text-slate-300 font-bold uppercase tracking-wider">Strength (STR)</span>
+                  <span id="stat-str-val" class="text-slate-100 font-black text-sm">10</span>
+                </div>
+                <div class="text-[10px] text-slate-500 leading-none mt-1">Boosted by Fitness habits</div>
+              </div>
+              <!-- Distribute Button -->
+              <button onclick="allocateStat('str')" class="stat-allocate-btn w-6 h-6 rounded bg-amber-500/20 hover:bg-amber-500 hover:text-slate-950 text-amber-400 border border-amber-500/30 flex items-center justify-center transition-all disabled:opacity-0 pointer-events-none active:scale-90" disabled>
+                <i class="fas fa-plus text-[10px]"></i>
+              </button>
+            </div>
+
+            <!-- INTELLECT -->
+            <div class="flex items-center gap-3 bg-slate-950/40 border border-slate-900/60 p-2.5 rounded-lg hover:border-slate-800/80 transition-all">
+              <div class="w-9 h-9 rounded bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 shadow-glow-purple/10">
+                <i class="fas fa-brain text-sm"></i>
+              </div>
+              <div class="flex-grow">
+                <div class="flex justify-between items-baseline text-xs font-orbitron">
+                  <span class="text-slate-300 font-bold uppercase tracking-wider">Intellect (INT)</span>
+                  <span id="stat-int-val" class="text-slate-100 font-black text-sm">10</span>
+                </div>
+                <div class="text-[10px] text-slate-500 leading-none mt-1">Boosted by Study/Learning habits</div>
+              </div>
+              <!-- Distribute Button -->
+              <button onclick="allocateStat('int')" class="stat-allocate-btn w-6 h-6 rounded bg-amber-500/20 hover:bg-amber-500 hover:text-slate-950 text-amber-400 border border-amber-500/30 flex items-center justify-center transition-all disabled:opacity-0 pointer-events-none active:scale-90" disabled>
+                <i class="fas fa-plus text-[10px]"></i>
+              </button>
+            </div>
+
+            <!-- WISDOM -->
+            <div class="flex items-center gap-3 bg-slate-950/40 border border-slate-900/60 p-2.5 rounded-lg hover:border-slate-800/80 transition-all">
+              <div class="w-9 h-9 rounded bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-glow-cyan/10">
+                <i class="fas fa-eye text-sm"></i>
+              </div>
+              <div class="flex-grow">
+                <div class="flex justify-between items-baseline text-xs font-orbitron">
+                  <span class="text-slate-300 font-bold uppercase tracking-wider">Wisdom (WIS)</span>
+                  <span id="stat-wis-val" class="text-slate-100 font-black text-sm">10</span>
+                </div>
+                <div class="text-[10px] text-slate-500 leading-none mt-1">Boosted by Mind/Spirit habits</div>
+              </div>
+              <!-- Distribute Button -->
+              <button onclick="allocateStat('wis')" class="stat-allocate-btn w-6 h-6 rounded bg-amber-500/20 hover:bg-amber-500 hover:text-slate-950 text-amber-400 border border-amber-500/30 flex items-center justify-center transition-all disabled:opacity-0 pointer-events-none active:scale-90" disabled>
+                <i class="fas fa-plus text-[10px]"></i>
+              </button>
+            </div>
+
+            <!-- AGILITY -->
+            <div class="flex items-center gap-3 bg-slate-950/40 border border-slate-900/60 p-2.5 rounded-lg hover:border-slate-800/80 transition-all">
+              <div class="w-9 h-9 rounded bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 shadow-glow-rose/10">
+                <i class="fas fa-wind text-sm"></i>
+              </div>
+              <div class="flex-grow">
+                <div class="flex justify-between items-baseline text-xs font-orbitron">
+                  <span class="text-slate-300 font-bold uppercase tracking-wider">Agility (AGI)</span>
+                  <span id="stat-agi-val" class="text-slate-100 font-black text-sm">10</span>
+                </div>
+                <div class="text-[10px] text-slate-500 leading-none mt-1">Boosted by Work/Chore habits</div>
+              </div>
+              <!-- Distribute Button -->
+              <button onclick="allocateStat('agi')" class="stat-allocate-btn w-6 h-6 rounded bg-amber-500/20 hover:bg-amber-500 hover:text-slate-950 text-amber-400 border border-amber-500/30 flex items-center justify-center transition-all disabled:opacity-0 pointer-events-none active:scale-90" disabled>
+                <i class="fas fa-plus text-[10px]"></i>
+              </button>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- WALLET & ITEM SHOP -->
+        <div class="bg-game-card backdrop-blur-md border border-slate-800 rounded-xl p-5 shadow-hud relative overflow-hidden">
+          <h2 class="font-orbitron font-bold text-slate-400 text-sm tracking-widest border-b border-slate-800/80 pb-3 mb-4 flex items-center justify-between">
+            <span>ARMORY & SHOP</span>
+            <div class="flex items-center gap-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 px-2 py-0.5 rounded font-orbitron font-extrabold text-xs shadow-glow-amber/20 animate-pulse">
+              <span>🪙</span>
+              <span id="char-gold">0</span>
+            </div>
+          </h2>
+
+          <p class="text-[11px] text-slate-400 mb-4 bg-slate-950/50 p-2 border border-slate-800 rounded">
+            Spend earned Gold to acquire epic gear. Equipped items permanently amplify your character attributes!
+          </p>
+
+          <!-- Shop list grid -->
+          <div class="space-y-3" id="shop-items-container">
+            <!-- Items injected dynamically -->
+          </div>
+
+          <!-- Equipped items display -->
+          <div class="mt-5 border-t border-slate-800/80 pt-4">
+            <h3 class="font-orbitron font-bold text-xs text-slate-400 tracking-widest mb-3">EQUIPPED INVENTORY</h3>
+            <div class="grid grid-cols-4 gap-2 text-center" id="equipped-inventory-grid">
+              <!-- Equipped grid slots will be injected by JS -->
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- RIGHT COLUMN: QUEST LOG & LOGS BOARD (Col-span 8) -->
+      <section class="lg:col-span-8 space-y-6">
+        
+        <!-- ACCEPT A NEW QUEST FORM -->
+        <div class="bg-game-card backdrop-blur-md border border-slate-800 rounded-xl p-6 shadow-hud relative overflow-hidden">
+          <!-- Ambient glowing line -->
+          <div class="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-purple-500 via-cyan-500 to-emerald-500"></div>
+
+          <h2 class="font-orbitron font-bold text-slate-400 text-sm tracking-widest border-b border-slate-800/80 pb-3 mb-5 flex items-center gap-2">
+            <i class="fas fa-file-signature text-purple-400"></i>
+            <span>GUILD BOARD: ACCEPT NEW QUEST</span>
+          </h2>
+
+          <form id="new-quest-form" class="space-y-5" onsubmit="event.preventDefault(); addNewQuest();">
+            <!-- Quest Title -->
+            <div class="space-y-2">
+              <label for="quest-title" class="block text-xs font-orbitron font-semibold tracking-wider text-slate-400 uppercase">QUEST TASK DESCRIPTION</label>
+              <div class="relative">
+                <input type="text" id="quest-title" required placeholder="E.g., Complete 30-min coding session, hit the gym, meditate..." class="w-full bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-purple-500 rounded-lg py-3 pl-4 pr-10 text-slate-100 placeholder-slate-500 text-sm transition-all focus:outline-none focus:ring-1 focus:ring-purple-500/50 shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.8)]">
+                <div class="absolute right-3.5 top-3.5 text-slate-500">
+                  <i class="fas fa-pen-nib"></i>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <!-- Quest Category -->
+              <div class="space-y-2">
+                <label class="block text-xs font-orbitron font-semibold tracking-wider text-slate-400 uppercase">QUEST DISCIPLINE (ATTRIBUTE)</label>
+                <div class="grid grid-cols-2 gap-2" id="category-selector-group">
+                  <button type="button" onclick="selectCategory('Fitness')" id="cat-Fitness" class="category-btn py-2.5 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all active:scale-95 border-purple-500/40 bg-purple-500/10 text-purple-300">
+                    <i class="fas fa-dumbbell text-emerald-400"></i>Fitness (STR)
+                  </button>
+                  <button type="button" onclick="selectCategory('Study')" id="cat-Study" class="category-btn py-2.5 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all active:scale-95 border-slate-800 bg-slate-900/60 text-slate-400">
+                    <i class="fas fa-brain text-purple-400"></i>Study (INT)
+                  </button>
+                  <button type="button" onclick="selectCategory('Mind')" id="cat-Mind" class="category-btn py-2.5 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all active:scale-95 border-slate-800 bg-slate-900/60 text-slate-400">
+                    <i class="fas fa-eye text-cyan-400"></i>Mind (WIS)
+                  </button>
+                  <button type="button" onclick="selectCategory('Chores')" id="cat-Chores" class="category-btn py-2.5 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all active:scale-95 border-slate-800 bg-slate-900/60 text-slate-400">
+                    <i class="fas fa-wind text-rose-400"></i>Chores (AGI)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Quest Difficulty / Reward -->
+              <div class="space-y-2">
+                <label class="block text-xs font-orbitron font-semibold tracking-wider text-slate-400 uppercase">CHALLENGE TIER (MULTIPLIER)</label>
+                <div class="grid grid-cols-3 gap-2" id="difficulty-selector-group">
+                  <button type="button" onclick="selectDifficulty('easy')" id="diff-easy" class="difficulty-btn py-2.5 rounded-lg border text-xs font-bold uppercase transition-all active:scale-95 border-emerald-500/40 bg-emerald-500/10 text-emerald-400">
+                    Easy <span class="block text-[9px] font-normal font-sans text-slate-400 font-semibold">+10 XP</span>
+                  </button>
+                  <button type="button" onclick="selectDifficulty('medium')" id="diff-medium" class="difficulty-btn py-2.5 rounded-lg border text-xs font-bold uppercase transition-all active:scale-95 border-slate-800 bg-slate-900/60 text-slate-400">
+                    Medium <span class="block text-[9px] font-normal font-sans text-slate-400 font-semibold">+25 XP</span>
+                  </button>
+                  <button type="button" onclick="selectDifficulty('hard')" id="diff-hard" class="difficulty-btn py-2.5 rounded-lg border text-xs font-bold uppercase transition-all active:scale-95 border-slate-800 bg-slate-900/60 text-slate-400">
+                    Hard <span class="block text-[9px] font-normal font-sans text-slate-400 font-semibold">+50 XP</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-600 hover:from-purple-500 hover:via-indigo-500 hover:to-cyan-500 text-white font-orbitron font-black text-sm tracking-widest rounded-lg border border-purple-400/50 shadow-glow-purple hover:shadow-[0_0_20px_rgba(168,85,247,0.4)] transition-all duration-300 flex items-center justify-center gap-2 mt-4 active:scale-95">
+              <i class="fas fa-scroll"></i>
+              Accept Quest & Add to Log
+            </button>
+          </form>
+
+        </div>
+
+        <!-- QUEST LOG (ACTIVE HABITS LIST VIEW) -->
+        <div class="bg-game-card backdrop-blur-md border border-slate-800 rounded-xl p-6 shadow-hud relative overflow-hidden">
+          <div class="flex justify-between items-center border-b border-slate-800/80 pb-3 mb-5">
+            <h2 class="font-orbitron font-bold text-slate-400 text-sm tracking-widest flex items-center gap-2">
+              <i class="fas fa-swords text-purple-400"></i>
+              <span>ACTIVE QUEST LOG</span>
+            </h2>
+            <!-- Sort dropdown or options -->
+            <span id="quest-count-badge" class="text-xs font-orbitron bg-purple-500/10 border border-purple-500/30 text-purple-400 px-2.5 py-0.5 rounded font-semibold">0 QUESTS ACTIVE</span>
+          </div>
+
+          <!-- Quest Log container -->
+          <div id="quest-log-container" class="space-y-3.5 min-h-[120px] transition-all">
+            <!-- Dynamic elements will be inserted here -->
+            <!-- Empty state fallback: -->
+            <div class="flex flex-col items-center justify-center py-10 text-center border-2 border-dashed border-slate-800/60 rounded-xl bg-slate-950/20">
+              <div class="w-12 h-12 rounded-full border border-slate-800 flex items-center justify-center text-slate-600 mb-3 text-lg">
+                <i class="fas fa-hourglass"></i>
+              </div>
+              <p class="font-orbitron font-semibold text-slate-400 text-sm">Your Quest Log is empty.</p>
+              <p class="text-xs text-slate-500 max-w-xs mt-1">Visit the Guild Board above to draft new quests and level up your character stats!</p>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- STATS BOARD & LIVE ADVENTURE LOG FEED -->
+        <div class="bg-game-card backdrop-blur-md border border-slate-800 rounded-xl p-6 shadow-hud relative overflow-hidden">
+          
+          <!-- Tab Navigation buttons -->
+          <div class="flex border-b border-slate-800/80 mb-5 text-sm font-orbitron font-bold">
+            <button onclick="toggleBoardTab('combat-feed')" id="tab-combat-feed" class="py-2.5 px-4 border-b-2 border-purple-500 text-purple-400 font-extrabold flex items-center gap-2 transition-all">
+              <i class="fas fa-terminal text-xs"></i>ADVENTURE CHRONICLES
+            </button>
+            <button onclick="toggleBoardTab('analytics')" id="tab-analytics" class="py-2.5 px-4 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 transition-all">
+              <i class="fas fa-chart-line text-xs"></i>STATISTICS & METRICS
+            </button>
+          </div>
+
+          <!-- TAB CONTENT 1: ADVENTURE FEED -->
+          <div id="pane-combat-feed" class="block">
+            <div class="bg-slate-950 border border-slate-900 rounded-lg p-3 font-mono text-xs text-slate-400 leading-relaxed shadow-[inset_0_2px_4px_rgba(0,0,0,0.9)] max-h-56 overflow-y-auto" id="terminal-feed">
+              <div class="text-purple-400/90 font-semibold mb-1">[SYSTEM INITIALIZATION SUCCESSFULLY COMPILED]</div>
+              <div class="text-slate-500">[System Log: Listening for adventure triggers...]</div>
+              <div class="text-slate-500" id="terminal-empty-text">No accomplishments logged in this session yet. Complete your first quest to write history!</div>
+              <!-- Log entries appended dynamically -->
+            </div>
+          </div>
+
+          <!-- TAB CONTENT 2: ANALYTICS -->
+          <div id="pane-analytics" class="hidden">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+              <div class="bg-slate-950 p-4 border border-slate-800 rounded-xl">
+                <span class="block text-slate-500 text-[10px] font-orbitron font-semibold uppercase tracking-wider mb-1">TOTAL COMMITS</span>
+                <span id="stat-total-completed" class="text-emerald-400 font-orbitron font-extrabold text-2xl">0</span>
+              </div>
+              <div class="bg-slate-950 p-4 border border-slate-800 rounded-xl">
+                <span class="block text-slate-500 text-[10px] font-orbitron font-semibold uppercase tracking-wider mb-1">GOLD ACCUMULATED</span>
+                <span id="stat-gold-earned" class="text-amber-400 font-orbitron font-extrabold text-2xl">🪙 0</span>
+              </div>
+              <div class="bg-slate-950 p-4 border border-slate-800 rounded-xl">
+                <span class="block text-slate-500 text-[10px] font-orbitron font-semibold uppercase tracking-wider mb-1">LEVEL UP COUNT</span>
+                <span id="stat-lvl-ups" class="text-purple-400 font-orbitron font-extrabold text-2xl">0</span>
+              </div>
+              <div class="bg-slate-950 p-4 border border-slate-800 rounded-xl">
+                <span class="block text-slate-500 text-[10px] font-orbitron font-semibold uppercase tracking-wider mb-1">MAX XP EARNED</span>
+                <span id="stat-max-xp" class="text-cyan-400 font-orbitron font-extrabold text-2xl">0</span>
+              </div>
+            </div>
+            
+            <!-- Dynamic stats summary paragraph -->
+            <p class="text-xs text-slate-400 mt-4 leading-relaxed bg-slate-950/40 border border-slate-900 p-3 rounded-lg" id="analytics-paragraph">
+              You are currently performing at the tier of <span class="text-purple-400 font-bold">Apprentice</span>. Complete more challenging quests (Hard difficulty) to drastically raise your statistics and multiply gold generation.
+            </p>
+          </div>
+
+        </div>
+
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Game Logic script -->
+  <script>
+    // ----------------------------------------------------
+    // Sound Synthesizer via Web Audio API
+    // ----------------------------------------------------
+    let audioCtx = null;
+    let sfxEnabled = true;
+    let bgmEnabled = false;
+    let bgmIntervalId = null;
+    let bgmNoteIndex = 0;
+
+    // A beautiful A-minor chiptune arpeggio for ambient RPG exploration
+    const bgmNotes = [
+      440.00, 523.25, 659.25, 783.99, // A4, C5, E5, G5
+      587.33, 698.46, 880.00, 1046.50, // D5, F5, A5, C6
+      440.00, 523.25, 659.25, 783.99, // A4, C5, E5, G5
+      392.00, 493.88, 587.33, 783.99, // G4, B4, D5, G5
+    ];
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    // Play synthesized sound effects
+    function playSound(type) {
+      if (!sfxEnabled) return;
+      initAudio();
+      
+      const osc = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      
+      osc.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      
+      const now = audioCtx.currentTime;
+
+      if (type === 'click') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(400, now);
+        osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
+        gainNode.gain.setValueAtTime(0.12, now);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      } 
+      else if (type === 'complete') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(250, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.35);
+        
+        gainNode.gain.setValueAtTime(0.15, now);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        
+        osc.start(now);
+        osc.stop(now + 0.35);
+      } 
+      else if (type === 'delete') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.linearRampToValueAtTime(100, now + 0.2);
+        
+        gainNode.gain.setValueAtTime(0.08, now);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+        
+        osc.start(now);
+        osc.stop(now + 0.2);
+      } 
+      else if (type === 'shop') {
+        // Double coin chime
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(987.77, now); // B5
+        osc.frequency.setValueAtTime(1318.51, now + 0.08); // E6
+        
+        gainNode.gain.setValueAtTime(0.15, now);
+        gainNode.gain.setValueAtTime(0.15, now + 0.08);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+        
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } 
+      else if (type === 'levelup') {
+        // Triumphant 8-bit fanfare arpeggio
+        const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50]; // C4 -> C6 arpeggio
+        notes.forEach((freq, idx) => {
+          const noteOsc = audioCtx.createOscillator();
+          const noteGain = audioCtx.createGain();
+          
+          noteOsc.connect(noteGain);
+          noteGain.connect(audioCtx.destination);
+          
+          noteOsc.type = 'square';
+          noteOsc.frequency.setValueAtTime(freq, now + (idx * 0.07));
+          
+          noteGain.gain.setValueAtTime(0.08, now + (idx * 0.07));
+          noteGain.gain.exponentialRampToValueAtTime(0.005, now + (idx * 0.07) + 0.3);
+          
+          noteOsc.start(now + (idx * 0.07));
+          noteOsc.stop(now + (idx * 0.07) + 0.3);
+        });
+      }
+    }
+
+    // Custom Synthesized BGM Sequencer
+    function toggleBGM() {
+      initAudio();
+      bgmEnabled = !bgmEnabled;
+      
+      const btn = document.getElementById('bgm-toggle');
+      if (bgmEnabled) {
+        btn.classList.add('border-emerald-500/50', 'bg-emerald-500/10', 'text-emerald-400');
+        btn.classList.remove('border-slate-800', 'bg-slate-900/80', 'text-slate-400');
+        btn.querySelector('span').innerText = 'BGM: PLAYING';
+        playSound('click');
+        
+        // Start chiptune sequencer (quarter note intervals)
+        bgmIntervalId = setInterval(playBgmStep, 350);
+      } else {
+        btn.classList.remove('border-emerald-500/50', 'bg-emerald-500/10', 'text-emerald-400');
+        btn.classList.add('border-slate-800', 'bg-slate-900/80', 'text-slate-400');
+        btn.querySelector('span').innerText = 'BGM: OFF';
+        playSound('click');
+        
+        if (bgmIntervalId) {
+          clearInterval(bgmIntervalId);
+          bgmIntervalId = null;
+        }
+      }
+    }
+
+    function playBgmStep() {
+      if (!bgmEnabled || !audioCtx) return;
+      
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      
+      osc.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      
+      // Use warm triangle oscillator for melody
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(bgmNotes[bgmNoteIndex], now);
+      
+      gainNode.gain.setValueAtTime(0.015, now); // Low background volume
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+      
+      osc.start(now);
+      osc.stop(now + 0.35);
+      
+      bgmNoteIndex = (bgmNoteIndex + 1) % bgmNotes.length;
+    }
+
+    // Toggle SFX Sound
+    document.getElementById('sfx-toggle').addEventListener('click', () => {
+      sfxEnabled = !sfxEnabled;
+      const icon = document.getElementById('sfx-toggle').querySelector('i');
+      if (sfxEnabled) {
+        icon.className = 'fas fa-volume-up w-5';
+        document.getElementById('sfx-toggle').classList.add('text-purple-400');
+        document.getElementById('sfx-toggle').classList.remove('text-slate-500');
+        playSound('click');
+      } else {
+        icon.className = 'fas fa-volume-mute w-5';
+        document.getElementById('sfx-toggle').classList.remove('text-purple-400');
+        document.getElementById('sfx-toggle').classList.add('text-slate-500');
+      }
+    });
+
+    document.getElementById('bgm-toggle').addEventListener('click', toggleBGM);
+
+    // ----------------------------------------------------
+    // Canvas Confetti / Particle System (Visual WOW)
+    // ----------------------------------------------------
+    const canvas = document.getElementById('particle-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    class Particle {
+      constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.size = Math.random() * 8 + 4;
+        this.speedX = Math.random() * 12 - 6;
+        this.speedY = Math.random() * -12 - 4;
+        this.gravity = 0.38;
+        this.color = color;
+        this.alpha = 1;
+        this.decay = Math.random() * 0.015 + 0.01;
+      }
+      update() {
+        this.speedY += this.gravity;
+        this.x += this.speedX;
+        this.y += this.speedY;
+        this.alpha -= this.decay;
+      }
+      draw() {
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function spawnExplosion(x, y, colors = ['#a855f7', '#06b6d4', '#10b981', '#f59e0b', '#f43f5e']) {
+      for (let i = 0; i < 80; i++) {
+        const randomColor = colors[Math.floor(Math.random() * colors.length)];
+        particles.push(new Particle(x, y, randomColor));
+      }
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach((particle, index) => {
+        particle.update();
+        particle.draw();
+        if (particle.alpha <= 0) {
+          particles.splice(index, 1);
+        }
+      });
+      requestAnimationFrame(animateParticles);
+    }
+    animateParticles();
+
+    // ----------------------------------------------------
+    // Core Game State and Data Management
+    // ----------------------------------------------------
+    const baseClassStats = {
+      Warrior: { str: 14, int: 8, wis: 8, agi: 10, icon: 'shield-halved', colorClass: 'text-purple-400' },
+      Mage: { str: 7, int: 15, wis: 11, agi: 7, icon: 'wand-magic-sparkles', colorClass: 'text-cyan-400' },
+      Rogue: { str: 9, int: 9, wis: 8, agi: 14, icon: 'mask', colorClass: 'text-rose-400' },
+      Cleric: { str: 10, int: 9, wis: 14, agi: 7, icon: 'hands-praying', colorClass: 'text-amber-400' }
+    };
+
+    const shopItems = [
+      { id: "sword", name: "Sunfire Blade", cost: 50, stat: "str", bonus: 5, icon: "⚔️", category: "Weapon" },
+      { id: "robe", name: "Arcane Mantle", cost: 75, stat: "int", bonus: 8, icon: "🧙‍♂️", category: "Armor" },
+      { id: "boots", name: "Hermes Greaves", cost: 40, stat: "agi", bonus: 4, icon: "🥾", category: "Boots" },
+      { id: "ring", name: "Eternity Band", cost: 60, stat: "wis", bonus: 6, icon: "🔮", category: "Ring" }
+    ];
+
+    // Default App State
+    let state = {
+      profile: {
+        name: "Hero",
+        class: "Warrior",
+        level: 1,
+        xp: 0,
+        maxXp: 100,
+        gold: 0,
+        stats: { str: 14, int: 8, wis: 8, agi: 10 },
+        freePoints: 0,
+        inventory: [] // array of item IDs
+      },
+      quests: [
+        { id: 1, title: "Do 30 Pushups", category: "Fitness", difficulty: "easy", streak: 1 },
+        { id: 2, title: "Study Coding for 1 Hour", category: "Study", difficulty: "medium", streak: 3 },
+        { id: 3, title: "Read Philosophy for 20 Mins", category: "Mind", difficulty: "medium", streak: 0 },
+        { id: 4, title: "Clear Out Email Inbox", category: "Chores", difficulty: "easy", streak: 0 }
+      ],
+      completionsCount: 0,
+      totalGoldAccumulated: 0,
+      levelUpCount: 0,
+      maxXPAccumulated: 0
+    };
+
+    // Active form inputs selection states
+    let selectedCategory = 'Fitness';
+    let selectedDifficulty = 'easy';
+
+    // Load from Local Storage on load
+    function loadState() {
+      const saved = localStorage.getItem('questify_rpg_state');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.profile && parsed.quests) {
+            state = parsed;
+          }
+        } catch (e) {
+          console.error("Error reading saved state: ", e);
+        }
+      }
+      renderAll();
+    }
+
+    // Save state helper
+    function saveState() {
+      localStorage.setItem('questify_rpg_state', JSON.stringify(state));
+    }
+
+    // ----------------------------------------------------
+    // User Action Functions
+    // ----------------------------------------------------
+
+    // Set form category selection
+    function selectCategory(category) {
+      playSound('click');
+      selectedCategory = category;
+      const buttons = document.querySelectorAll('.category-btn');
+      
+      buttons.forEach(btn => {
+        btn.classList.remove('border-purple-500/40', 'bg-purple-500/10', 'text-purple-300');
+        btn.classList.add('border-slate-800', 'bg-slate-900/60', 'text-slate-400');
+      });
+
+      const activeBtn = document.getElementById(`cat-${category}`);
+      activeBtn.classList.remove('border-slate-800', 'bg-slate-900/60', 'text-slate-400');
+      activeBtn.classList.add('border-purple-500/40', 'bg-purple-500/10', 'text-purple-300');
+    }
+
+    // Set form difficulty selection
+    function selectDifficulty(diff) {
+      playSound('click');
+      selectedDifficulty = diff;
+      const buttons = document.querySelectorAll('.difficulty-btn');
+      
+      buttons.forEach(btn => {
+        btn.classList.remove('border-emerald-500/40', 'bg-emerald-500/10', 'text-emerald-400',
+                             'border-amber-500/40', 'bg-amber-500/10', 'text-amber-400',
+                             'border-rose-500/40', 'bg-rose-500/10', 'text-rose-400');
+        btn.classList.add('border-slate-800', 'bg-slate-900/60', 'text-slate-400');
+      });
+
+      const activeBtn = document.getElementById(`diff-${diff}`);
+      activeBtn.classList.remove('border-slate-800', 'bg-slate-900/60', 'text-slate-400');
+      
+      if (diff === 'easy') {
+        activeBtn.classList.add('border-emerald-500/40', 'bg-emerald-500/10', 'text-emerald-400');
+      } else if (diff === 'medium') {
+        activeBtn.classList.add('border-amber-500/40', 'bg-amber-500/10', 'text-amber-400');
+      } else if (diff === 'hard') {
+        activeBtn.classList.add('border-rose-500/40', 'bg-rose-500/10', 'text-rose-400');
+      }
+    }
+
+    // Change Class
+    function changeClass(newClass) {
+      playSound('click');
+      
+      // Update profile properties
+      state.profile.class = newClass;
+      
+      // Readjust attributes to match new class baseline, but keep any points already distributed
+      const oldClassBase = baseClassStats[state.profile.class];
+      state.profile.stats.str = baseClassStats[newClass].str;
+      state.profile.stats.int = baseClassStats[newClass].int;
+      state.profile.stats.wis = baseClassStats[newClass].wis;
+      state.profile.stats.agi = baseClassStats[newClass].agi;
+
+      // Re-apply inventory boosts
+      state.profile.inventory.forEach(itemId => {
+        const item = shopItems.find(i => i.id === itemId);
+        if (item) {
+          state.profile.stats[item.stat] += item.bonus;
+        }
+      });
+
+      logTerminalEvent(`Class switched to ${newClass}! Attributes updated to matching archetypes.`, 'system');
+      
+      // Update UI active buttons selection
+      document.querySelectorAll('.class-btn').forEach(btn => {
+        btn.className = "class-btn p-1.5 rounded border border-slate-800 bg-slate-900 text-slate-400 hover:bg-slate-800/80 transition-all";
+      });
+      const activeBtn = document.getElementById(`btn-${newClass.toLowerCase()}`);
+      if (newClass === 'Warrior') activeBtn.className = "class-btn p-1.5 rounded border border-purple-500/40 bg-purple-500/10 text-purple-300";
+      if (newClass === 'Mage') activeBtn.className = "class-btn p-1.5 rounded border border-cyan-500/40 bg-cyan-500/10 text-cyan-300";
+      if (newClass === 'Rogue') activeBtn.className = "class-btn p-1.5 rounded border border-rose-500/40 bg-rose-500/10 text-rose-300";
+      if (newClass === 'Cleric') activeBtn.className = "class-btn p-1.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300";
+
+      saveState();
+      renderAll();
+    }
+
+    // Allocate free stat points
+    function allocateStat(stat) {
+      if (state.profile.freePoints > 0) {
+        playSound('shop');
+        state.profile.stats[stat]++;
+        state.profile.freePoints--;
+        logTerminalEvent(`Allocated +1 Stat Point to ${stat.toUpperCase()}!`, 'success');
+        saveState();
+        renderAll();
+      }
+    }
+
+    // Add new quest to state
+    function addNewQuest() {
+      const titleInput = document.getElementById('quest-title');
+      const title = titleInput.value.trim();
+      if (!title) return;
+
+      playSound('click');
+
+      const newQuest = {
+        id: Date.now(),
+        title: title,
+        category: selectedCategory,
+        difficulty: selectedDifficulty,
+        streak: 0
+      };
+
+      state.quests.push(newQuest);
+      titleInput.value = '';
+
+      logTerminalEvent(`Quest Drafted: "${title}" added to active logs. [Reward Multiplier: ${selectedDifficulty.toUpperCase()}]`, 'system');
+
+      saveState();
+      renderAll();
+    }
+
+    // Complete Quest Logic
+    function completeQuest(id, event) {
+      const questIdx = state.quests.findIndex(q => q.id === id);
+      if (questIdx === -1) return;
+      
+      const quest = state.quests[questIdx];
+      playSound('complete');
+
+      // 1. Calculate XP and Gold multipliers
+      let xpEarned = 10;
+      let goldEarned = 5;
+      if (quest.difficulty === 'medium') {
+        xpEarned = 25;
+        goldEarned = 15;
+      } else if (quest.difficulty === 'hard') {
+        xpEarned = 50;
+        goldEarned = 30;
+      }
+
+      // Add category stat boost probability (100% chance to gain +1 base stat when completing a quest!)
+      let statAwarded = "";
+      if (quest.category === 'Fitness') {
+        state.profile.stats.str++;
+        statAwarded = "STR +1";
+      } else if (quest.category === 'Study') {
+        state.profile.stats.int++;
+        statAwarded = "INT +1";
+      } else if (quest.category === 'Mind') {
+        state.profile.stats.wis++;
+        statAwarded = "WIS +1";
+      } else if (quest.category === 'Chores') {
+        state.profile.stats.agi++;
+        statAwarded = "AGI +1";
+      }
+
+      // Increment streak
+      quest.streak++;
+
+      // Trigger floating UI notifier text at mouse click position
+      const clickX = event.clientX || window.innerWidth / 2;
+      const clickY = event.clientY || window.innerHeight / 2;
+      spawnFloatingText(clickX, clickY, `+${xpEarned} XP  +${goldEarned} Gold  +1 Stat!`, 'text-emerald-400 shadow-glow-emerald/30');
+
+      // Update counters
+      state.profile.gold += goldEarned;
+      state.totalGoldAccumulated += goldEarned;
+      state.profile.xp += xpEarned;
+      state.maxXPAccumulated += xpEarned;
+      state.completionsCount++;
+
+      logTerminalEvent(`Cleared Quest: "${quest.title}"! Earned +${xpEarned} XP, +${goldEarned} Gold, and ${statAwarded}! (Streak: ${quest.streak}d)`, 'success');
+
+      // Check level up (supports cascading multiple levels if completing huge quests at level 1)
+      let levelUpTriggered = false;
+      while (state.profile.xp >= state.profile.maxXp) {
+        state.profile.xp -= state.profile.maxXp;
+        state.profile.level++;
+        state.levelUpCount++;
+        state.profile.freePoints += 3; // +3 manual distributable points
+        // Game progression formula: Lvl Max XP increases by 50% compound
+        state.profile.maxXp = Math.round(100 * Math.pow(1.5, state.profile.level - 1));
+        levelUpTriggered = true;
+      }
+
+      if (levelUpTriggered) {
+        triggerLevelUpOverlay();
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    // Delete Quest
+    function deleteQuest(id) {
+      playSound('delete');
+      const quest = state.quests.find(q => q.id === id);
+      if (quest) {
+        logTerminalEvent(`Quest Dismissed: "${quest.title}" removed from active guild board.`, 'error');
+        state.quests = state.quests.filter(q => q.id !== id);
+        saveState();
+        renderAll();
+      }
+    }
+
+    // Purchase Shop Item
+    function purchaseItem(itemId) {
+      const item = shopItems.find(i => i.id === itemId);
+      if (!item) return;
+
+      if (state.profile.gold < item.cost) {
+        playSound('delete'); // buzz error sound
+        logTerminalEvent(`Purchase Failed: Insufficient funds. Need ${item.cost} Gold, but only have ${state.profile.gold}.`, 'error');
+        return;
+      }
+
+      playSound('shop');
+      state.profile.gold -= item.cost;
+      state.profile.inventory.push(item.id);
+      
+      // Instantly apply permanently to the character attributes
+      state.profile.stats[item.stat] += item.bonus;
+
+      // Explode coin particles
+      spawnExplosion(window.innerWidth / 2, window.innerHeight / 2, ['#f59e0b', '#d97706', '#f59e0b']);
+
+      logTerminalEvent(`Acquired Legendary Loot: Bought and equipped "${item.name}"! +${item.bonus} ${item.stat.toUpperCase()} permanent boost applied.`, 'success');
+
+      saveState();
+      renderAll();
+    }
+
+    // Level up visual trigger
+    function triggerLevelUpOverlay() {
+      playSound('levelup');
+      
+      // Spawn particles
+      spawnExplosion(window.innerWidth / 2, window.innerHeight / 2);
+      
+      // Update overlay elements
+      document.getElementById('modal-level-num').innerText = `Level ${state.profile.level}`;
+      
+      // Add visual background grid flashes
+      document.body.classList.add('level-up-flash');
+      setTimeout(() => {
+        document.body.classList.remove('level-up-flash');
+      }, 2400);
+
+      // Display Modal Overlay
+      const modal = document.getElementById('level-up-modal');
+      modal.classList.remove('scale-90', 'opacity-0', 'pointer-events-none');
+      modal.classList.add('scale-100', 'opacity-100');
+    }
+
+    // Close Level Up Modal
+    document.getElementById('modal-close-btn').addEventListener('click', () => {
+      playSound('click');
+      const modal = document.getElementById('level-up-modal');
+      modal.classList.remove('scale-100', 'opacity-100');
+      modal.classList.add('scale-90', 'opacity-0', 'pointer-events-none');
+    });
+
+    // Reset All Data Warning
+    document.getElementById('reset-state-btn').addEventListener('click', () => {
+      if (confirm("Are you sure you want to abandon all progress, levels, statistics, and restart your RPG journey from zero?")) {
+        playSound('delete');
+        localStorage.removeItem('questify_rpg_state');
+        // Reset local state variables
+        state = {
+          profile: {
+            name: "Hero",
+            class: "Warrior",
+            level: 1,
+            xp: 0,
+            maxXp: 100,
+            gold: 0,
+            stats: { str: 14, int: 8, wis: 8, agi: 10 },
+            freePoints: 0,
+            inventory: []
+          },
+          quests: [
+            { id: 1, title: "Do 30 Pushups", category: "Fitness", difficulty: "easy", streak: 0 },
+            { id: 2, title: "Study Coding for 1 Hour", category: "Study", difficulty: "medium", streak: 0 }
+          ],
+          completionsCount: 0,
+          totalGoldAccumulated: 0,
+          levelUpCount: 0,
+          maxXPAccumulated: 0
+        };
+        // Reset Terminal
+        document.getElementById('terminal-feed').innerHTML = `
+          <div class="text-purple-400/90 font-semibold mb-1">[SYSTEM INITIALIZATION SUCCESSFULLY COMPILED]</div>
+          <div class="text-slate-500">[System Log: Listening for adventure triggers...]</div>
+          <div class="text-slate-500" id="terminal-empty-text">No accomplishments logged in this session yet. Complete your first quest to write history!</div>
+        `;
+        saveState();
+        renderAll();
+      }
+    });
+
+    // ----------------------------------------------------
+    // Floating UI Particles & Logger
+    // ----------------------------------------------------
+    function spawnFloatingText(x, y, text, colorClass) {
+      const element = document.createElement('div');
+      element.className = `fixed font-orbitron font-extrabold text-sm pointer-events-none select-none z-50 animate-float-up-fade px-3 py-1.5 rounded bg-slate-950/90 border border-emerald-500/50 shadow-glow-emerald ${colorClass}`;
+      element.style.left = `${x}px`;
+      element.style.top = `${y}px`;
+      element.innerText = text;
+      
+      document.body.appendChild(element);
+
+      // Clean up after animation ends
+      setTimeout(() => {
+        element.remove();
+      }, 1200);
+    }
+
+    function logTerminalEvent(text, type = 'system') {
+      const feed = document.getElementById('terminal-feed');
+      const emptyText = document.getElementById('terminal-empty-text');
+      if (emptyText) emptyText.remove();
+
+      const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const entry = document.createElement('div');
+      entry.className = "mb-1 border-l-2 pl-2 border-slate-800 transition-all duration-300";
+
+      if (type === 'success') {
+        entry.classList.add('border-emerald-500');
+        entry.innerHTML = `<span class="text-slate-500">[${timestamp}]</span> <span class="text-emerald-400 font-bold">[QUEST SUCCESS]</span> <span class="text-slate-200">${text}</span>`;
+      } else if (type === 'error') {
+        entry.classList.add('border-rose-500');
+        entry.innerHTML = `<span class="text-slate-500">[${timestamp}]</span> <span class="text-rose-400 font-bold">[QUEST ABANDONED]</span> <span class="text-slate-200">${text}</span>`;
+      } else {
+        entry.classList.add('border-purple-500');
+        entry.innerHTML = `<span class="text-slate-500">[${timestamp}]</span> <span class="text-purple-400 font-bold">[GUILD MEMO]</span> <span class="text-slate-300">${text}</span>`;
+      }
+
+      feed.appendChild(entry);
+      // Auto-scroll log to bottom
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    // Toggle bottom logs panel tabs
+    function toggleBoardTab(tabId) {
+      playSound('click');
+      const tabFeed = document.getElementById('tab-combat-feed');
+      const tabAnalytics = document.getElementById('tab-analytics');
+      const paneFeed = document.getElementById('pane-combat-feed');
+      const paneAnalytics = document.getElementById('pane-analytics');
+
+      if (tabId === 'combat-feed') {
+        tabFeed.className = "py-2.5 px-4 border-b-2 border-purple-500 text-purple-400 font-extrabold flex items-center gap-2 transition-all";
+        tabAnalytics.className = "py-2.5 px-4 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 transition-all";
+        paneFeed.classList.remove('hidden');
+        paneFeed.classList.add('block');
+        paneAnalytics.classList.remove('block');
+        paneAnalytics.classList.add('hidden');
+      } else {
+        tabFeed.className = "py-2.5 px-4 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 transition-all";
+        tabAnalytics.className = "py-2.5 px-4 border-b-2 border-purple-500 text-purple-400 font-extrabold flex items-center gap-2 transition-all";
+        paneFeed.classList.remove('block');
+        paneFeed.classList.add('hidden');
+        paneAnalytics.classList.remove('hidden');
+        paneAnalytics.classList.add('block');
+      }
+    }
+
+    // ----------------------------------------------------
+    // Dynamic Render Engine
+    // ----------------------------------------------------
+    function renderAll() {
+      // 1. Render Header Status HUD
+      document.getElementById('hud-active-count').innerText = state.quests.length;
+      document.getElementById('hud-total-completions').innerText = state.completionsCount;
+      
+      // Guild rank based on levels
+      let guildRank = 'Novice';
+      if (state.profile.level >= 20) guildRank = 'Guild Master';
+      else if (state.profile.level >= 15) guildRank = 'Champion';
+      else if (state.profile.level >= 10) guildRank = 'Commander';
+      else if (state.profile.level >= 5) guildRank = 'Elite Mercenary';
+      else if (state.profile.level >= 2) guildRank = 'Adventurer';
+      
+      document.getElementById('char-rank').innerText = guildRank;
+      document.getElementById('hud-guild-rank').innerText = guildRank;
+
+      // 2. Render Avatar / Profile status
+      document.getElementById('char-level').innerText = state.profile.level;
+      document.getElementById('char-class').innerText = state.profile.class.toUpperCase();
+      
+      // Update dynamic SVG icon
+      const avatarSvg = document.getElementById('hero-avatar');
+      const avatarContainer = document.getElementById('avatar-container');
+      
+      // Custom dynamic styles per class
+      avatarContainer.className = "w-18 h-18 rounded-xl bg-slate-950 border-2 flex items-center justify-center p-2 relative overflow-hidden transition-all duration-300 ";
+      if (state.profile.class === 'Warrior') {
+        avatarContainer.classList.add('border-purple-500', 'shadow-glow-purple');
+        avatarSvg.className = "w-full h-full text-purple-400 animate-pulse";
+        avatarSvg.innerHTML = `
+          <path d="M4 10v4" /><path d="M20 10v4" /><path d="M12 2v20" />
+          <path d="M12 2a10 10 0 0 1 10 10c0 4-4 6-10 8c-6-2-10-4-10-8A10 10 0 0 1 12 2Z" />
+          <path d="M8 11h8" /><path d="M9 15h6" />
+        `;
+      } else if (state.profile.class === 'Mage') {
+        avatarContainer.classList.add('border-cyan-400', 'shadow-glow-cyan');
+        avatarSvg.className = "w-full h-full text-cyan-400 animate-pulse";
+        avatarSvg.innerHTML = `
+          <path d="m12 3-1.912 5.886L5 10.8l5.088 1.914L12 18.6l1.912-5.886L19 10.8l-5.088-1.914z" />
+          <path d="M5 3v4" /><path d="M3 5h4" /><path d="M19 17v4" /><path d="M17 19h4" />
+        `;
+      } else if (state.profile.class === 'Rogue') {
+        avatarContainer.classList.add('border-rose-500', 'shadow-glow-rose');
+        avatarSvg.className = "w-full h-full text-rose-400 animate-pulse";
+        avatarSvg.innerHTML = `
+          <path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z" />
+          <path d="M9 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
+          <path d="M15 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
+          <path d="M8 15h8s-1.5 2.5-4 2.5-4-2.5-4-2.5Z" />
+        `;
+      } else if (state.profile.class === 'Cleric') {
+        avatarContainer.classList.add('border-amber-400', 'shadow-glow-amber');
+        avatarSvg.className = "w-full h-full text-amber-400 animate-pulse";
+        avatarSvg.innerHTML = `
+          <path d="M12 2v20M5 12h14" />
+          <circle cx="12" cy="12" r="10" />
+        `;
+      }
+
+      // 3. Render XP Numerical text and progress bar fill
+      const percent = Math.min(100, Math.floor((state.profile.xp / state.profile.maxXp) * 100));
+      document.getElementById('xp-text').innerText = `${state.profile.xp} / ${state.profile.maxXp} XP`;
+      document.getElementById('xp-fill').style.width = `${percent}%`;
+
+      // 4. Render Attributes and Plus icons
+      document.getElementById('stat-str-val').innerText = state.profile.stats.str;
+      document.getElementById('stat-int-val').innerText = state.profile.stats.int;
+      document.getElementById('stat-wis-val').innerText = state.profile.stats.wis;
+      document.getElementById('stat-agi-val').innerText = state.profile.stats.agi;
+
+      // Allocable points logic
+      const freePointsBadge = document.getElementById('free-points-badge');
+      const freePointsText = document.getElementById('free-points-count');
+      const plusButtons = document.querySelectorAll('.stat-allocate-btn');
+
+      if (state.profile.freePoints > 0) {
+        freePointsBadge.classList.remove('hidden');
+        freePointsText.innerText = state.profile.freePoints;
+        plusButtons.forEach(btn => {
+          btn.disabled = false;
+          btn.classList.remove('opacity-0', 'pointer-events-none');
+          btn.classList.add('opacity-100', 'cursor-pointer');
+        });
+      } else {
+        freePointsBadge.classList.add('hidden');
+        plusButtons.forEach(btn => {
+          btn.disabled = true;
+          btn.classList.add('opacity-0', 'pointer-events-none');
+          btn.classList.remove('opacity-100', 'cursor-pointer');
+        });
+      }
+
+      // 5. Render Wallet Gold
+      document.getElementById('char-gold').innerText = state.profile.gold;
+      document.getElementById('stat-gold-earned').innerText = `🪙 ${state.totalGoldAccumulated}`;
+      document.getElementById('stat-total-completed').innerText = state.completionsCount;
+      document.getElementById('stat-lvl-ups').innerText = state.profile.level - 1;
+      document.getElementById('stat-max-xp').innerText = state.maxXPAccumulated;
+
+      // Render items shop
+      const shopContainer = document.getElementById('shop-items-container');
+      shopContainer.innerHTML = '';
+
+      shopItems.forEach(item => {
+        const alreadyBought = state.profile.inventory.includes(item.id);
+        const card = document.createElement('div');
+        card.className = "flex items-center justify-between p-3 rounded-lg border bg-slate-950/60 border-slate-900";
+        
+        card.innerHTML = `
+          <div class="flex items-center gap-3.5">
+            <span class="text-2xl">${item.icon}</span>
+            <div>
+              <p class="font-orbitron font-bold text-xs text-slate-200">${item.name}</p>
+              <p class="text-[10px] text-slate-500 font-orbitron uppercase">Perm: +${item.bonus} ${item.stat.toUpperCase()}</p>
+            </div>
+          </div>
+          
+          <button onclick="purchaseItem('${item.id}')" ${alreadyBought ? 'disabled' : ''} class="px-3.5 py-1.5 rounded font-orbitron font-black text-xs uppercase tracking-wider transition-all border ${
+            alreadyBought 
+              ? 'bg-slate-950 border-slate-800 text-slate-600 cursor-not-allowed' 
+              : 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500 hover:text-slate-950 hover:shadow-glow-amber active:scale-95'
+          }">
+            ${alreadyBought ? 'Acquired' : `🪙 ${item.cost}`}
+          </button>
+        `;
+        shopContainer.appendChild(card);
+      });
+
+      // Render Equipped inventory cells
+      const equipGrid = document.getElementById('equipped-inventory-grid');
+      equipGrid.innerHTML = '';
+
+      // We have 4 equipment slots
+      const slots = ['Weapon', 'Armor', 'Boots', 'Ring'];
+      slots.forEach(slot => {
+        // Find if we have an item equipped in this category
+        const itemEquipped = shopItems.find(i => i.category === slot && state.profile.inventory.includes(i.id));
+        const cell = document.createElement('div');
+        cell.className = "aspect-square rounded-lg bg-slate-950 border flex flex-col items-center justify-center p-1 relative shadow-[inset_0_1px_3px_rgba(0,0,0,0.8)] border-slate-900";
+        
+        if (itemEquipped) {
+          cell.classList.add('border-amber-500/30', 'bg-amber-500/5');
+          cell.innerHTML = `
+            <span class="text-xl">${itemEquipped.icon}</span>
+            <span class="text-[8px] font-orbitron text-amber-500 uppercase tracking-widest leading-none mt-1 font-bold">${slot}</span>
+            <!-- Glow hover detail badge -->
+            <div class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse border border-slate-950"></div>
+          `;
+        } else {
+          cell.innerHTML = `
+            <span class="text-slate-700 text-sm"><i class="fas fa-lock"></i></span>
+            <span class="text-[8px] font-orbitron text-slate-600 uppercase tracking-widest leading-none mt-1 font-semibold">${slot}</span>
+          `;
+        }
+        equipGrid.appendChild(cell);
+      });
+
+      // 6. Render Active Quests cards
+      const logContainer = document.getElementById('quest-log-container');
+      logContainer.innerHTML = '';
+      
+      document.getElementById('quest-count-badge').innerText = `${state.quests.length} QUESTS ACTIVE`;
+
+      if (state.quests.length === 0) {
+        logContainer.innerHTML = `
+          <div class="flex flex-col items-center justify-center py-10 text-center border-2 border-dashed border-slate-800/60 rounded-xl bg-slate-950/20">
+            <div class="w-12 h-12 rounded-full border border-slate-800 flex items-center justify-center text-slate-600 mb-3 text-lg">
+              <i class="fas fa-hourglass"></i>
+            </div>
+            <p class="font-orbitron font-semibold text-slate-400 text-sm">Your Quest Log is empty.</p>
+            <p class="text-xs text-slate-500 max-w-xs mt-1">Visit the Guild Board above to draft new quests and level up your character stats!</p>
+          </div>
+        `;
+        return;
+      }
+
+      state.quests.forEach(quest => {
+        const card = document.createElement('div');
+        
+        // Setup visual theme per discipline/category
+        let catColorBorder = 'border-l-purple-500';
+        let catColorBg = 'rgba(168, 85, 247, 0.04)';
+        let catIcon = '<i class="fas fa-dumbbell text-emerald-400"></i>';
+        
+        if (quest.category === 'Fitness') {
+          catColorBorder = 'border-l-emerald-500';
+          catColorBg = 'rgba(16, 185, 129, 0.04)';
+          catIcon = '<i class="fas fa-dumbbell text-emerald-400"></i>';
+        } else if (quest.category === 'Study') {
+          catColorBorder = 'border-l-purple-500';
+          catColorBg = 'rgba(168, 85, 247, 0.04)';
+          catIcon = '<i class="fas fa-brain text-purple-400"></i>';
+        } else if (quest.category === 'Mind') {
+          catColorBorder = 'border-l-cyan-400';
+          catColorBg = 'rgba(34, 211, 238, 0.04)';
+          catIcon = '<i class="fas fa-eye text-cyan-400"></i>';
+        } else if (quest.category === 'Chores') {
+          catColorBorder = 'border-l-rose-500';
+          catColorBg = 'rgba(244, 63, 94, 0.04)';
+          catIcon = '<i class="fas fa-wind text-rose-400"></i>';
+        }
+
+        // Difficulty multipliers indicators
+        let rewardXp = 10;
+        let rewardGold = 5;
+        let diffColor = 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400';
+        
+        if (quest.difficulty === 'medium') {
+          rewardXp = 25;
+          rewardGold = 15;
+          diffColor = 'bg-amber-500/15 border-amber-500/30 text-amber-400';
+        } else if (quest.difficulty === 'hard') {
+          rewardXp = 50;
+          rewardGold = 30;
+          diffColor = 'bg-rose-500/15 border-rose-500/30 text-rose-400';
+        }
+
+        card.className = `flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-xl border border-slate-800 bg-game-card backdrop-blur-md border-l-4 ${catColorBorder} hover:border-slate-700/80 transition-all gap-4 relative overflow-hidden group`;
+        card.style.backgroundColor = catColorBg;
+
+        card.innerHTML = `
+          <!-- Card Details -->
+          <div class="flex items-start gap-3.5 flex-grow">
+            <!-- Icon category -->
+            <div class="w-10 h-10 rounded-lg bg-slate-950 border border-slate-800/80 flex items-center justify-center text-sm shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]">
+              ${catIcon}
+            </div>
+            
+            <div class="space-y-1">
+              <h3 class="font-orbitron font-bold text-slate-100 text-sm tracking-wide group-hover:text-purple-300 transition-colors leading-tight">${quest.title}</h3>
+              <div class="flex flex-wrap items-center gap-2">
+                <!-- Category badge -->
+                <span class="text-[9px] uppercase font-bold tracking-widest px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-400">${quest.category}</span>
+                <!-- Difficulty reward badge -->
+                <span class="text-[9px] uppercase font-bold tracking-widest px-2 py-0.5 rounded border ${diffColor}">
+                  ${quest.difficulty}: +${rewardXp} XP / +🪙${rewardGold}
+                </span>
+                <!-- Streak badge -->
+                ${quest.streak > 0 
+                  ? `<span class="text-[9px] font-bold px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400 animate-pulse"><i class="fas fa-fire mr-1 text-amber-500"></i>⚡ ${quest.streak}d STREAK</span>` 
+                  : ''
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- Card Actions -->
+          <div class="flex items-center justify-end w-full sm:w-auto gap-2.5 border-t sm:border-t-0 border-slate-800/60 pt-3 sm:pt-0">
+            <!-- Complete Button -->
+            <button onclick="completeQuest(${quest.id}, event)" class="flex-grow sm:flex-grow-0 px-4 py-2 bg-emerald-500/15 hover:bg-emerald-500 border border-emerald-500/30 hover:border-emerald-400 text-emerald-400 hover:text-slate-950 text-xs font-orbitron font-extrabold uppercase rounded-lg shadow-glow-emerald/10 hover:shadow-glow-emerald active:scale-95 transition-all duration-300 flex items-center justify-center gap-1.5">
+              <i class="fas fa-check-double"></i>
+              Complete Quest
+            </button>
+            <!-- Delete Button -->
+            <button onclick="deleteQuest(${quest.id})" class="p-2.5 rounded-lg border border-slate-800/80 bg-slate-950/60 hover:bg-rose-950/40 hover:border-rose-900 hover:text-rose-400 transition-all text-slate-500 active:scale-95" title="Dismiss Quest">
+              <i class="fas fa-trash"></i>
+            </button>
+          </div>
+        `;
+
+        logContainer.appendChild(card);
+      });
+
+      // 7. Update Analytics paragraph
+      let statsParagraphText = `You are currently performing at the tier of <span class="text-purple-400 font-bold">${guildRank}</span>. `;
+      if (state.quests.length > 0) {
+        statsParagraphText += `You have <span class="text-purple-400 font-bold">${state.quests.length}</span> active quest cards drafted on the guild board. `;
+      } else {
+        statsParagraphText += `Accept a quest from the guild board to resume earning rewards. `;
+      }
+      statsParagraphText += `So far, you have accumulated <span class="text-amber-400 font-bold">🪙 ${state.totalGoldAccumulated} Gold</span> and successfully cleared <span class="text-emerald-400 font-bold">${state.completionsCount} habit milestones</span>. Check the shop often to boost your core character attributes!`;
+      document.getElementById('analytics-paragraph').innerHTML = statsParagraphText;
+    }
+
+    // Initialize state on load
+    window.addEventListener('DOMContentLoaded', loadState);
+
+  </script>
+</body>
+</html>
